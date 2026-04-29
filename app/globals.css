@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f4f1ea;
+  --surface: #ffffff;
+  --text: #1c1c1c;
+  --muted: #6b7280;
+  --primary: #2a4a3b;
+  --primary-soft: #e9e4d8;
+  --border: #e5ddcd;
+  --ring: #cba052;
+  --waqf-sand: #f4f1ea;
+  --waqf-olive: #1a2f24;
+  --waqf-green: #2a4a3b;
+  --waqf-gold: #cba052;
+  --waqf-text-dark: #1c1c1c;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-waqf-sand: var(--waqf-sand);
+  --color-waqf-olive: var(--waqf-olive);
+  --color-waqf-green: var(--waqf-green);
+  --color-waqf-gold: var(--waqf-gold);
+  --color-waqf-text-dark: var(--waqf-text-dark);
+  --font-sans: var(--font-cairo);
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  font-family: var(--font-cairo), sans-serif;
+}
+
+.bg-islamic-pattern {
+  background-image: radial-gradient(circle at 1px 1px, rgba(203, 160, 82, 0.16) 1px, transparent 0);
+  background-size: 28px 28px;
+}

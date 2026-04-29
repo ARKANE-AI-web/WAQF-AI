@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  NAZER
+  GOVERNMENT
+  AUDITOR
+}
+
+enum DistributionRequestStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  DISTRIBUTION_REQUEST
+  DISTRIBUTION_APPROVE
+  DISTRIBUTION_REJECT
+  DISTRIBUTION_EXECUTE
+  EXPORT_REPORT
+}
+
+enum ApprovalDecision {
+  APPROVE
+  REJECT
+}
+
+enum SubscriptionPlan {
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionCodeStatus {
+  ACTIVE
+  USED
+  EXPIRED
+  DISABLED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  phone         String?
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          UserRole  @default(NAZER)
+  accounts      Account[]
+  sessions      Session[]
+  waqfs         Waqf[]
+  auditLogs     AuditLog[]
+  distributionRequests DistributionRequest[] @relation("DistributionRequestRequester")
+  approvedRequests DistributionRequest[] @relation("DistributionRequestApprover")
+  distributionApprovals DistributionRequestApproval[]
+  usedSubscriptionCodes SubscriptionCode[] @relation("SubscriptionCodeUsedBy")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Waqf {
+  id            String         @id @default(cuid())
+  name          String
+  description   String?
+  ownerId       String
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  assets        Asset[]
+  revenues      Revenue[]
+  beneficiaries Beneficiary[]
+  distributions Distribution[]
+  distributionRequests DistributionRequest[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  name        String
+  type        String
+  value       Float
+  waqfId      String
+  waqf        Waqf      @relation(fields: [waqfId], references: [id], onDelete: Cascade)
+  revenues    Revenue[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Revenue {
+  id        String   @id @default(cuid())
+  amount    Float
+  month     String
+  assetId   String
+  waqfId    String
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  waqf      Waqf     @relation(fields: [waqfId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Beneficiary {
+  id            String         @id @default(cuid())
+  name          String
+  sharePercent  Float
+  waqfId        String
+  waqf          Waqf           @relation(fields: [waqfId], references: [id], onDelete: Cascade)
+  distributions Distribution[]
+  createdAt     DateTime       @default(now())
+}
+
+model Distribution {
+  id            String      @id @default(cuid())
+  amount        Float
+  waqfId        String
+  beneficiaryId String
+  month         String
+  waqf          Waqf        @relation(fields: [waqfId], references: [id], onDelete: Cascade)
+  beneficiary   Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+  requestId     String?
+  request       DistributionRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+}
+
+model DistributionRequest {
+  id            String                    @id @default(cuid())
+  waqfId        String
+  month         String
+  status        DistributionRequestStatus @default(PENDING)
+  requestedById String
+  approvedById  String?
+  approvalsCount Int                      @default(0)
+  requiredApprovals Int                   @default(2)
+  note          String?
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  approvals     DistributionRequestApproval[]
+  waqf          Waqf                      @relation(fields: [waqfId], references: [id], onDelete: Cascade)
+  requestedBy   User                      @relation("DistributionRequestRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  approvedBy    User?                     @relation("DistributionRequestApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  distributions Distribution[]
+
+  @@index([waqfId, status])
+}
+
+model DistributionRequestApproval {
+  id          String           @id @default(cuid())
+  requestId   String
+  approverId  String
+  decision    ApprovalDecision
+  note        String?
+  createdAt   DateTime         @default(now())
+  request     DistributionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  approver    User             @relation(fields: [approverId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+  @@unique([requestId, approverId, decision])
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  action    AuditAction
+  entity    String
+  entityId  String
+  details   String?
+  userId    String?
+  waqfId    String?
+  createdAt DateTime    @default(now())
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  waqf      Waqf?       @relation(fields: [waqfId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([waqfId, createdAt])
+}
+
+model SubscriptionCode {
+  id          String                 @id @default(cuid())
+  code        String                 @unique
+  plan        SubscriptionPlan
+  status      SubscriptionCodeStatus @default(ACTIVE)
+  expiresAt   DateTime?
+  maxUses     Int                    @default(1)
+  usedCount   Int                    @default(0)
+  note        String?
+  usedById    String?
+  usedAt      DateTime?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  usedBy      User?                  @relation("SubscriptionCodeUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([plan, createdAt])
+}
